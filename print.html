@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Discord transcript — Print / PDF</title>
+  <style>
+    :root { color-scheme: light; }
+    html, body { margin: 0; height: 100%; background: #e9e9ec; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    .print-toolbar {
+      position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 10px;
+      background: #1e1f22; color: #dbdee1; padding: 8px 14px; font-size: 13px; box-shadow: 0 1px 4px rgba(0,0,0,.3);
+    }
+    .print-toolbar strong { color: #fff; font-weight: 600; }
+    .print-toolbar .spacer { flex: 1; }
+    .print-toolbar button {
+      background: #5865f2; color: #fff; border: none; border-radius: 6px; padding: 6px 12px; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .print-toolbar button.secondary { background: #383a40; }
+    .print-toolbar button:disabled { opacity: .5; cursor: default; }
+    .print-toolbar .hint { color: #949ba4; font-size: 12px; }
+    #status { color: #949ba4; }
+    #frame { display: block; width: 100%; height: calc(100vh - 40px); border: 0; background: #fff; }
+    #error { display: none; padding: 24px; color: #b00020; font-size: 14px; }
+    @media print { .print-toolbar { display: none !important; } #frame { height: auto; } }
+  </style>
+</head>
+<body>
+  <div class="print-toolbar">
+    <strong>Print / PDF view</strong>
+    <span id="status">Loading transcript…</span>
+    <span class="spacer"></span>
+    <span class="hint">Choose “Save as PDF” as the destination in the print dialog.</span>
+    <button id="btnDownload" class="secondary" disabled>Download .html</button>
+    <button id="btnPrint" disabled>Print / Save as PDF</button>
+  </div>
+  <div id="error"></div>
+  <iframe id="frame" title="Transcript"></iframe>
+  <script src="print.js"></script>
+</body>
+</html>

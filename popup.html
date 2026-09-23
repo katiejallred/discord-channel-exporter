@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Discord Channel Exporter</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header>
+    <div class="logo">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M20.3 4.4A19.8 19.8 0 0 0 15.4 3l-.2.4a18 18 0 0 1 4.4 2.2 15 15 0 0 0-14.8 0 18 18 0 0 1 4.4-2.2L8.7 3a19.8 19.8 0 0 0-4.9 1.4C.7 9 .1 13.4.4 17.8a20 20 0 0 0 6 3l1.3-2.1a13 13 0 0 1-2-.9l.5-.4a14.2 14.2 0 0 0 12 0l.5.4-2 1 1.3 2a20 20 0 0 0 6-3c.4-5-.7-9.4-3.7-13.4ZM8.5 15.2c-1.2 0-2.1-1.1-2.1-2.4s.9-2.4 2.1-2.4 2.2 1.1 2.1 2.4c0 1.3-.9 2.4-2.1 2.4Zm7 0c-1.2 0-2.1-1.1-2.1-2.4s.9-2.4 2.1-2.4 2.2 1.1 2.1 2.4c0 1.3-.9 2.4-2.1 2.4Z"/></svg>
+      <span>Channel Exporter</span>
+    </div>
+    <span id="version" class="muted"></span>
+  </header>
+
+  <nav class="tabs" id="modeTabs">
+    <button data-mode="single" class="active">Single Channel</button>
+    <button data-mode="batch">Batch Exporter</button>
+  </nav>
+
+  <section id="context" class="card">
+    <div class="row">
+      <span class="label">Server</span>
+      <code id="guildId">—</code>
+    </div>
+    <div class="row">
+      <span class="label">Channel</span>
+      <code id="channelId">—</code>
+    </div>
+    <div class="row" id="kindRow" hidden>
+      <span class="label">Type</span>
+      <span id="channelKind" class="kind-pill">—</span>
+    </div>
+    <div id="contextHint" class="hint muted">Open a channel on discord.com to auto-detect.</div>
+    <label class="switch-row" id="forumRow" hidden>
+      <span class="fgroup-title">Scrape all forum posts / threads</span>
+      <span class="switch"><input type="checkbox" id="forumAll" checked /><span class="slider"></span></span>
+    </label>
+  </section>
+
+  <section class="card batch-only" id="batchCard" hidden>
+    <div class="section-title">Channels <span id="batchGuild" class="muted"></span></div>
+    <div class="batch-actions">
+      <button id="btnLoadTree" class="linkbtn" type="button">Load channels</button>
+      <span class="spacer"></span>
+      <button id="btnSelectText" class="linkbtn" type="button" disabled>Select all text channels</button>
+      <button id="btnDeselectAll" class="linkbtn" type="button" disabled>Deselect all</button>
+    </div>
+    <div id="channelTree" class="tree"><div class="hint muted">Load the channel list for the current server.</div></div>
+    <div class="hint muted" id="batchSummary"></div>
+    <div class="hint muted">Channels are processed one after another (sequentially) and bundled into a single ZIP: <code>server_export_&lt;guild&gt;/&lt;category&gt;/&lt;channel&gt;.&lt;ext&gt;</code>. ZIP / PDF formats fall back to HTML inside the archive.</div>
+  </section>
+
+  <section class="card">
+    <div class="section-title">Date range</div>
+    <div class="presets" id="presets">
+      <button data-preset="30d">Last 30 days</button>
+      <button data-preset="90d">Last 90 days</button>
+      <button data-preset="quarter">This quarter</button>
+      <button data-preset="365d">Last 365 days</button>
+      <button data-preset="all">All time</button>
+    </div>
+    <div class="dates">
+      <label>Start <input type="date" id="startDate" /></label>
+      <label>End <input type="date" id="endDate" /></label>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="section-title">Export format</div>
+    <select id="format" class="select">
+      <optgroup label="Data">
+        <option value="json">JSON (.json)</option>
+        <option value="csv">CSV (.csv)</option>
+      </optgroup>
+      <optgroup label="Text">
+        <option value="md">Clean Markdown (.md) — LLM / docs</option>
+        <option value="txt">Plain Text (.txt)</option>
+      </optgroup>
+      <optgroup label="Transcript">
+        <option value="html">HTML Transcript (.html)</option>
+        <option value="pdf">PDF (Print View)</option>
+        <option value="zip">ZIP Archive (.zip) — HTML + data + media</option>
+      </optgroup>
+    </select>
+    <div id="htmlOptions" class="html-options" hidden>
+      <div class="opt-row" id="embedRow">
+        <span class="label">Images</span>
+        <div class="segmented small" id="embedMode">
+          <button data-embed="link" class="active" title="Smaller file; images load from Discord's CDN (links expire)">Link external URLs</button>
+          <button data-embed="embed" title="Larger file; works fully offline">Embed (Base64)</button>
+        </div>
+      </div>
+      <div class="opt-row">
+        <span class="label">Theme</span>
+        <div class="segmented small" id="theme">
+          <button data-theme="dark" class="active">Dark</button>
+          <button data-theme="light">Light</button>
+        </div>
+      </div>
+      <div class="hint muted" id="htmlHint">Self-contained .html — Discord-style layout, markdown, mentions, replies, reactions.</div>
+      <div class="opt-row" id="printRow" hidden>
+        <span class="label">Print</span>
+        <label class="check-inline"><input type="checkbox" id="autoPrint" checked /> Open print dialog automatically</label>
+      </div>
+      <div class="hint muted" id="zipHint" hidden>Offline archive: index.html + messages.json + messages.csv + assets/ (avatars, emojis, stickers, every attachment).</div>
+      <div class="hint muted" id="pdfHint" hidden>Opens a print-optimised view in a new tab (white background, no mid-message page breaks). Pick “Save as PDF” in the dialog.</div>
+    </div>
+  </section>
+
+  <details class="card filters" id="filtersDrawer">
+    <summary>
+      <span class="section-title-inline">Advanced Filters</span>
+      <span id="filterBadge" class="badge" hidden>0</span>
+      <button id="btnResetFilters" class="linkbtn" type="button" title="Clear all filters">Reset</button>
+    </summary>
+    <div class="filter-body">
+
+      <div class="fgroup">
+        <div class="fgroup-title">Author &amp; entity</div>
+        <label class="field">
+          <span>Usernames / User IDs</span>
+          <input type="text" id="fAuthors" placeholder="alice, 123456789012345678" autocomplete="off" />
+        </label>
+        <label class="field">
+          <span>Role names / Role IDs <button id="btnLoadRoles" class="linkbtn" type="button" title="Fetch roles for this server">load</button></span>
+          <input type="text" id="fRoles" list="roleList" placeholder="Moderator, 987654321098765432" autocomplete="off" />
+          <datalist id="roleList"></datalist>
+        </label>
+        <div class="checks">
+          <label><input type="checkbox" id="fIncludeBots" checked /> Include bots</label>
+          <label><input type="checkbox" id="fBotsOnly" /> Bots only</label>
+          <label><input type="checkbox" id="fHumansOnly" /> Humans only</label>
+        </div>
+      </div>
+
+      <div class="fgroup">
+        <label class="switch-row">
+          <span class="fgroup-title">Pinned messages only</span>
+          <span class="switch"><input type="checkbox" id="fPinned" /><span class="slider"></span></span>
+        </label>
+        <div class="hint muted">Uses <code>/channels/{id}/pins</code> — one request instead of paging history.</div>
+      </div>
+
+      <div class="fgroup">
+        <div class="fgroup-title">Keyword &amp; content</div>
+        <label class="field">
+          <span>Contains keyword / pattern</span>
+          <input type="text" id="fKeyword" placeholder="refund OR ^\[bug\]" autocomplete="off" />
+        </label>
+        <div id="fRegexError" class="hint error" hidden></div>
+        <div class="checks">
+          <label><input type="checkbox" id="fCase" /> Case sensitive</label>
+          <label><input type="checkbox" id="fRegex" /> Regular expression</label>
+          <label><input type="checkbox" id="fInvert" /> Invert match (exclude)</label>
+        </div>
+      </div>
+
+      <div class="fgroup">
+        <label class="switch-row">
+          <span class="fgroup-title">Media / links only</span>
+          <span class="switch"><input type="checkbox" id="fMediaOnly" /><span class="slider"></span></span>
+        </label>
+        <div class="checks sub" id="mediaSubs">
+          <label><input type="checkbox" data-media="images" checked /> Images &amp; GIFs</label>
+          <label><input type="checkbox" data-media="videos" checked /> Videos</label>
+          <label><input type="checkbox" data-media="audio" checked /> Audio &amp; voice</label>
+          <label><input type="checkbox" data-media="documents" checked /> Documents / other</label>
+          <label><input type="checkbox" data-media="links" checked /> External URLs / embeds</label>
+        </div>
+      </div>
+
+    </div>
+  </details>
+
+  <section class="card" id="progressCard">
+    <div class="section-title">Progress <span id="statusPill" class="pill idle">idle</span></div>
+    <div class="bar"><div id="barFill"></div></div>
+    <div id="batchLine" class="batch-line" hidden></div>
+    <div id="matchLine" class="match-line" hidden>Scanned: <strong id="statScanned">0</strong> | Matched Filters: <strong id="statMatched">0</strong></div>
+    <div class="stats">
+      <div><span class="label">Messages</span><strong id="statCount">0</strong></div>
+      <div><span class="label">Oldest reached</span><strong id="statOldest">—</strong></div>
+      <div><span class="label">Speed</span><strong id="statRate">—</strong></div>
+      <div><span class="label">Requests</span><strong id="statReq">0</strong></div>
+      <div><span class="label">Last batch</span><strong id="statBatch">—</strong></div>
+      <div><span class="label">429 hits</span><strong id="statRL">0</strong></div>
+    </div>
+    <div id="phaseLine" class="phase muted"></div>
+    <div id="message" class="hint"></div>
+  </section>
+
+  <footer class="controls">
+    <button id="btnStart" class="primary">Start Scraping</button>
+    <button id="btnStartBatch" class="primary" hidden disabled>Start Batch</button>
+    <button id="btnPause" disabled>Pause</button>
+    <button id="btnCancel" class="danger" disabled>Cancel / Save</button>
+  </footer>
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Local preview / scratch
+.preview/
+*.log
+
+# NEVER commit exports — they contain other people's messages and IDs
+discord_*.json
+discord_*.csv
+discord_*.md
+discord_*.txt
+discord_*.html
+discord_*.zip
+discord_export_*
+server_export_*
