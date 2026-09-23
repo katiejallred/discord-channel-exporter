@@ -69,7 +69,7 @@ If you run a server and want an officially supported, always-on archive, a **bot
 
 There is nothing to build. Chrome / Chromium / Edge / Brave (any Chromium browser with MV3 support):
 
-1. Download or clone this repository.
+1. Download the latest zip from [Releases](https://github.com/katiejallred/discord-channel-exporter/releases/latest) and unzip it, or clone this repository.
 2. Open `chrome://extensions` (Edge: `edge://extensions`).
 3. Turn on **Developer mode** (top-right toggle).
 4. Click **Load unpacked** and select the repository folder (the one containing `manifest.json`).
