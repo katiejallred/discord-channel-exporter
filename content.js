@@ -795,9 +795,10 @@
     const url = URL.createObjectURL(blob);
     // Prefer chrome.downloads (via background) so the file lands in the downloads
     // shelf with our filename; fall back to a same-origin anchor click.
+    // Firefox can't download a content-script blob: URL, so the Blob goes along too (see background.js).
     let ok = false;
     try {
-      const resp = await chrome.runtime.sendMessage({ type: 'DOWNLOAD', url, filename });
+      const resp = await chrome.runtime.sendMessage({ type: 'DOWNLOAD', url, blob, filename });
       ok = Boolean(resp && resp.ok);
     } catch (_) { ok = false; }
     if (!ok) {

@@ -3,19 +3,46 @@
  * Handles file downloads (chrome.downloads) on behalf of the content script
  * and relays popup <-> content-script messages when needed.
  */
+
+// Revoke a blob: URL we minted once its download has finished either way.
+function revokeWhenDone(downloadId, url) {
+  const onChanged = (delta) => {
+    if (delta.id !== downloadId || !delta.state || delta.state.current === 'in_progress') return;
+    chrome.downloads.onChanged.removeListener(onChanged);
+    URL.revokeObjectURL(url);
+  };
+  chrome.downloads.onChanged.addListener(onChanged);
+}
+
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg?.type === 'DOWNLOAD') {
-    if (typeof msg.url !== 'string' || !/^(blob:|data:)/.test(msg.url)) { sendResponse({ ok: false, error: 'refused: only blob:/data: URLs' }); return; }
-    chrome.downloads.download(
-      { url: msg.url, filename: msg.filename, saveAs: false, conflictAction: 'uniquify' },
-      (downloadId) => {
-        if (chrome.runtime.lastError || downloadId === undefined) {
-          sendResponse({ ok: false, error: chrome.runtime.lastError?.message || 'download failed' });
-        } else {
-          sendResponse({ ok: true, downloadId });
+    // Firefox passes the Blob itself and denies downloads of a content-script blob: URL,
+    // so create our own URL. In Chrome the Blob arrives as {} and the page's URL is used.
+    let url = msg.url;
+    let ownUrl = null;
+    if (typeof Blob !== 'undefined' && msg.blob instanceof Blob && typeof URL.createObjectURL === 'function') {
+      url = ownUrl = URL.createObjectURL(msg.blob);
+    }
+    if (typeof url !== 'string' || !/^(blob:|data:)/.test(url)) { sendResponse({ ok: false, error: 'refused: only blob:/data: URLs' }); return; }
+    try {
+      chrome.downloads.download(
+        { url, filename: msg.filename, saveAs: false, conflictAction: 'uniquify' },
+        (downloadId) => {
+          if (chrome.runtime.lastError || downloadId === undefined) {
+            if (ownUrl) URL.revokeObjectURL(ownUrl);
+            sendResponse({ ok: false, error: chrome.runtime.lastError?.message || 'download failed' });
+          } else {
+            if (ownUrl) revokeWhenDone(downloadId, ownUrl);
+            sendResponse({ ok: true, downloadId });
+          }
         }
-      }
-    );
+      );
+    } catch (err) {
+      // Firefox validates the options synchronously and throws instead of setting lastError.
+      if (ownUrl) URL.revokeObjectURL(ownUrl);
+      sendResponse({ ok: false, error: err?.message || String(err) });
+      return;
+    }
     return true;
   }
 

@@ -2,7 +2,7 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const els = {
-    guildId: $('guildId'), channelId: $('channelId'), contextHint: $('contextHint'),
+    guildId: $('guildId'), channelId: $('channelId'), contextHint: $('contextHint'), btnGrantAccess: $('btnGrantAccess'),
     presets: $('presets'), startDate: $('startDate'), endDate: $('endDate'),
     format: $('format'), statusPill: $('statusPill'), barFill: $('barFill'),
     htmlOptions: $('htmlOptions'), embedMode: $('embedMode'), theme: $('theme'), phaseLine: $('phaseLine'),
@@ -570,6 +570,23 @@
       applyPreset('custom', { keepDates: true });
     } else {
       applyPreset(ui.preset || '30d');
+    }
+
+    // If site access was switched off, offer to request it instead of a misleading "switch tabs" hint.
+    const origins = chrome.runtime.getManifest().host_permissions || [];
+    if (origins.length && !(await chrome.permissions.contains({ origins }))) {
+      render(null);
+      els.contextHint.textContent = 'This extension is not allowed to access discord.com.';
+      els.contextHint.className = 'hint error';
+      els.btnGrantAccess.hidden = false;
+      els.btnGrantAccess.addEventListener('click', () => {
+        // permissions.request must run directly in the click handler.
+        chrome.permissions.request({ origins }).then(
+          (granted) => { if (granted) location.reload(); else setMessage('Access to discord.com was not granted.', 'error'); },
+          (err) => setMessage(`Could not request access: ${err?.message || err}`, 'error'),
+        );
+      });
+      return;
     }
 
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
