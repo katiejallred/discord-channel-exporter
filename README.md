@@ -1,8 +1,8 @@
 # Discord Channel Exporter
 
-A Manifest V3 Chrome extension for **personally archiving Discord conversations you're part of** — your own servers, communities you help run, forums, threads, DMs and group DMs — into JSON, CSV, Markdown, plain text, a self-contained Discord-styled HTML transcript, a print/PDF view, an offline ZIP archive with every attachment, or a whole-server batch ZIP.
+A Manifest V3 browser extension (Chrome and Firefox) for **personally archiving Discord conversations you're part of** — your own servers, communities you help run, forums, threads, DMs and group DMs — into JSON, CSV, Markdown, plain text, a self-contained Discord-styled HTML transcript, a print/PDF view, an offline ZIP archive with every attachment, or a whole-server batch ZIP.
 
-Built for things like keeping a record of a community you moderate, saving a beta-test feedback channel before it's archived, preserving a group chat, or turning a discussion into notes. No build step, no server, no account sign-up: it runs inside the Discord tab you already have open and files land in your normal Downloads folder.
+Built for things like keeping a record of a community you moderate, saving a beta-test feedback channel before it's archived, preserving a group chat, or turning a discussion into notes. No server, no account sign-up, and no build step on Chrome: it runs inside the Discord tab you already have open and files land in your normal Downloads folder.
 
 > Please read [Before you use this](#before-you-use-this) — it explains how the extension talks to Discord and why it's meant for your own communities and data.
 
@@ -67,7 +67,9 @@ If you run a server and want an officially supported, always-on archive, a **bot
 
 ## Install
 
-There is nothing to build. Chrome / Chromium / Edge / Brave (any Chromium browser with MV3 support):
+### Chrome / Chromium / Edge / Brave
+
+There is nothing to build. Any Chromium browser with MV3 support:
 
 1. Download the latest zip from [Releases](https://github.com/katiejallred/discord-channel-exporter/releases/latest) and unzip it, or clone this repository.
 2. Open `chrome://extensions` (Edge: `edge://extensions`).
@@ -77,6 +79,20 @@ There is nothing to build. Chrome / Chromium / Edge / Brave (any Chromium browse
 6. Pin the extension (puzzle-piece icon → pin) so it's one click away.
 
 To update: pull the new code, click the ↻ **reload** icon on the extension's card, then refresh the Discord tab.
+
+### Firefox
+
+Requires Firefox 142 or newer.
+
+1. Download `discord-channel-exporter-<version>-firefox.xpi` from [Releases](../../releases/latest).
+2. Install it. The file isn't signed by Mozilla, which decides how:
+   - **Firefox Developer Edition, Nightly, ESR or a Firefox fork:** open `about:config` and set `xpinstall.signatures.required` to `false` (one time only). Then open `about:addons`, click ⚙ → **Install Add-on From File…** and pick the `.xpi`.
+   - **Regular Firefox:** only temporary installs are allowed. Open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on…** and pick the `.xpi`. It is removed when Firefox restarts.
+3. Refresh any open Discord tab.
+
+To update, install the newer `.xpi` the same way. Your settings carry over.
+
+**Build from source (optional):** `python3 tools/build-firefox.py` writes the `.xpi` to `dist/`. It needs only Python 3.
 
 ---
 
@@ -186,7 +202,7 @@ A 50-channel server over "All time" is a lot of requests and a long wait. Start 
 - **Role filters & member lookups** — resolving roles costs one extra request per distinct author; users who left the server have no roles and are excluded by role filters.
 - **Private threads / channels you can't see** — the API returns what your account can read, nothing more. Forum enumeration only lists *public* archived threads.
 - **Discord changes its API** — this targets `api/v9` and Discord's current web client. If Discord changes the token storage or endpoints, the extension will stop working until it's updated.
-- **Chrome only** — MV3, content scripts and `chrome.downloads`. Firefox is not supported as-is.
+- **Browsers**: Chrome / Chromium and Firefox 142+. The Firefox package isn't signed by Mozilla, see [Install](#install).
 
 ---
 
@@ -209,6 +225,7 @@ Permissions requested and why: `scripting` (re-inject the content scripts into a
 | "Content script not ready — reload the Discord tab" | Refresh the Discord tab. Required after installing or reloading the extension. |
 | "Could not read Discord session token" | Make sure you're logged in on that tab, then refresh it. Some privacy extensions that block iframes/localStorage can interfere. |
 | Popup shows `—` for server/channel | The active tab isn't on a `discord.com/channels/…` URL. Click into a channel. |
+| "This extension is not allowed to access discord.com" | Site access is off. Click **Allow access to discord.com** in the popup. |
 | `HTTP 403` / nothing found | Your account can't read that channel/thread. Batch mode records these in `manifest.json` and moves on. |
 | Lots of `429 hits` / slow | Normal under load; the exporter is backing off. Avoid opening more tabs; if it persists, pause for a while and resume. |
 | Forum channel exports 0 messages | Enable **Scrape all forum posts / threads**, or open an individual post. |
@@ -217,7 +234,7 @@ Permissions requested and why: `scripting` (re-inject the content scripts into a
 | Print view says it can't load the transcript | Keep the Discord tab open while the print tab loads; re-run the export. |
 | Batch tab says it needs a server | Batch export works from a server channel, not a DM. |
 
-When reporting an issue, include Chrome version, which format/mode, the phase line text, and anything from the tab's DevTools console (`F12` → Console) — **with your token and IDs redacted**.
+When reporting an issue, include your browser and its version, which format/mode, the phase line text, and anything from the tab's DevTools console (`F12` → Console) — **with your token and IDs redacted**.
 
 ---
 
@@ -305,8 +322,8 @@ Compression runs in a blob-URL Web Worker when the page CSP allows it, otherwise
 
 ```
 discord-scraper/
-├── manifest.json              # MV3 manifest
-├── background.js              # service worker: downloads, print-view tab, script injection
+├── manifest.json              # MV3 manifest (Chrome; the Firefox one is generated from it)
+├── background.js              # service worker (Chrome) / event page (Firefox): downloads, print-view tab, script injection
 ├── content.js                 # scraping engine + export orchestration (runs in the Discord tab)
 ├── token-bridge.js            # MAIN-world helper that reads your own session token
 ├── popup.html / .css / .js    # extension UI
@@ -322,6 +339,7 @@ discord-scraper/
 │       ├── textExport.js      # plain text
 │       └── zipExport.js       # asset download + JSZip (worker / main-thread fallback)
 ├── lib/jszip.min.js           # JSZip 3.10.1 (MIT) — bundled; MV3 forbids remote code
+├── tools/build-firefox.py     # builds the Firefox .xpi into dist/
 └── icons/
 ```
 

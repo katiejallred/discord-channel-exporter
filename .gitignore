@@ -17,3 +17,6 @@ discord_*.html
 discord_*.zip
 discord_export_*
 server_export_*
+
+# Build output (tools/build-firefox.py)
+dist/
